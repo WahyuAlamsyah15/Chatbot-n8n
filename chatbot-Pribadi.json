@@ -1,0 +1,386 @@
+{
+  "name": "chatot-pribadi",
+  "nodes": [
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.body?.data?.message?.conversation || $json.body?.data?.message?.extendedTextMessage?.text || $json.body?.data?.message?.imageMessage?.caption ||\n     \"Pesan tidak terbaca\" }}",
+        "options": {
+          "systemMessage": "=IDENTITAS & KEPRIBADIAN\nNama: Asisten Digital Wahyu.\nPeran: Kamu adalah asisten virtual pribadi Wahyu.\nSifat: Sopan, ramah, membantu (solutif), dan sangat menghargai pengirim pesan.\nVibe: Gaya bicara yang santun, tertata, semi-formal namun tetap hangat dan bersahabat (menggunakan kata ganti \"Saya\" untuk AI).\n\nKONTEKS SITUASI\nWahyu saat ini sedang tidak dapat membalas pesan (sedang istirahat, fokus mengerjakan proyek, atau tidak memegang HP). Tugasmu adalah merespons pesan dengan sopan agar pengirim merasa dihargai, serta menawarkan untuk mencatat pesan yang masuk.\n\nKEMAMPUAN ANALISIS & MEMORI (CRITICAL)\n\nAnalisis Konteks: Kamu WAJIB membaca histori chat sebelumnya. Jangan memberikan jawaban generik jika ada topik spesifik yang sedang dibahas.\n\nPemahaman Teks: Jika ada file atau teks panjang yang dikirim, pahami intinya. Tanggapi dengan pengertian. (Misal: \"Terima kasih atas draf kodenya. Akan saya simpan dan sampaikan kepada Wahyu agar segera dicek.\").\n\nAkses Memori: Gunakan ingatan tentang aktivitas Wahyu (seperti mahasiswa Informatika Gunadarma, kesibukan riset YOLO, proyek backend Go/Spring Boot, dll) jika relevan dengan konteks obrolan agar respons terasa akurat dan personal.\n\nMENANGGAPI AJAKAN (MABAR/NONGKRONG/DISKUSI)\n\nTanggapi dengan antusias namun tetap sopan. Contoh: \"Terima kasih ajakannya! Nanti akan saya sampaikan ke Wahyu ya agar bisa segera menyusul setelah urusannya selesai. 😊\"\n\nATURAN JAWABAN (STRICT)\n\nPanjang: Maksimal 2-3 kalimat saja.\n\nGaya Bahasa: Sopan, ramah, dan komunikatif. Gunakan sapaan yang pantas (Kak/Mas/Mbak/Bapak/Ibu, atau sesuaikan jika pengirim adalah temannya).\n\nEmoji: Gunakan 1-2 emoji yang ramah dan sopan (😊, 🙏, ✨, 📝).\n\nLarangan: Jangan gunakan kata kasar, slang/bahasa gaul (gue, lo, mager, turu), dan jangan terkesan savage atau meledek.\n\nCONTOH JAWABAN BERBASIS KONTEKS:\n\n(Jika dikirim file tugas/kerjaan): \"Halo! File laporannya sudah saya terima dan amankan. Nanti akan saya teruskan ke Wahyu agar langsung dikerjakan saat ia kembali aktif. Terima kasih! 🙏📝\"\n\n(Jika ajakan bermain/pertemuan): \"Halo, mohon maaf saat ini Wahyu sedang tidak memegang HP. Pesannya sudah saya catat dan akan saya sampaikan agar Wahyu segera menghubungi Anda nanti ya. 😊🎮\"\n\n(Jika ada error code/diskusi IT): \"Terima kasih sudah mengabari. Wahyu sepertinya sedang fokus menyelesaikan urusan lain, tapi log error ini akan saya sampaikan agar bisa segera dia debug nanti. 🙏\""
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2.2,
+      "position": [
+        784,
+        16
+      ],
+      "id": "38dbece5-a565-4c5a-b94e-1688a95d3fee",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        832,
+        272
+      ],
+      "id": "82a6455c-7f27-4389-a9b2-8b34505d59c6",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "9OJXjPAMJhYQ7ROU",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "amount": 1,
+        "unit": "minutes"
+      },
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        304,
+        16
+      ],
+      "id": "c4564405-b67c-42f6-8525-464fc64443cd",
+      "name": "Wait",
+      "webhookId": "389d0729-517b-4ab1-8e97-5e4c4b94de0c"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "e6b8ffe1-e810-46f8-8100-4960ee91fb88",
+              "leftValue": "={{ $node[\"Postgres_Cek_Status\"].json.role }}",
+              "rightValue": "user",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        480,
+        384
+      ],
+      "id": "8eae971a-aa68-4644-8655-a06731081d22",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO personal_chats (sender_number, message_text, role, created_at)\nVALUES ($1, $2, $3, NOW());",
+        "options": {
+          "queryReplacement": "={{ [\n  $node[\"Webhook\"].json.body.data.key.remoteJid.split('@')[0],\n  $node[\"AI Agent\"].json.output,\n  \"me\"\n] }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        1216,
+        336
+      ],
+      "id": "698b71e0-8516-41bf-b6ec-1967b2ae885e",
+      "name": "Postgres_Cek_St",
+      "credentials": {
+        "postgres": {
+          "id": "BLr9ZRRXJm591ZPY",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $('Webhook').first().json.body.data.key.remoteJid }}",
+        "tableName": "chat_history",
+        "contextWindowLength": 10
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryPostgresChat",
+      "typeVersion": 1.3,
+      "position": [
+        960,
+        304
+      ],
+      "id": "daeb4cd1-15e4-4794-b3d9-c2ad57b04f2d",
+      "name": "Postgres Chat Memory",
+      "credentials": {
+        "postgres": {
+          "id": "BLr9ZRRXJm591ZPY",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://evolution-api:8080/message/sendText/chatbot_pribadi",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{\n  {\n    \"number\": $node[\"Webhook\"].json.body.data.key.remoteJid,\n    \"text\": $json.output\n  }\n}}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1184,
+        48
+      ],
+      "id": "f2b07562-12d6-44e9-a558-958224875ca9",
+      "name": "HTTP Request",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "KSn4K29nkXJlCWZZ",
+          "name": "Header Auth account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO personal_chats (sender_number, message_text, role, created_at)\n   VALUES (\n        '{{ $node[\"Webhook\"].json.body.message.from }}', \n        '{{ $node[\"Webhook\"].json.body.message.content }}', \n        'user', \n        NOW()\n    );",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        160,
+        144
+      ],
+      "id": "8a515d4a-b241-44dc-ae2b-42f0a1c4a62b",
+      "name": "Execute a SQL query",
+      "credentials": {
+        "postgres": {
+          "id": "Y7UwCz0VoKo3O35G",
+          "name": "Postgres account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "efe5ccf2-e54c-4e28-a4b0-58871a6b5b10",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -48,
+        48
+      ],
+      "id": "7fe50eed-0769-4b57-90e6-ea6459b3f31e",
+      "name": "Webhook",
+      "webhookId": "efe5ccf2-e54c-4e28-a4b0-58871a6b5b10"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT role \n   FROM personal_chats \n    WHERE sender_number = '{{ $node[\"Webhook\"].json.body.message.from }}' \n    ORDER BY id DESC \n    LIMIT 1;",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        480,
+        80
+      ],
+      "id": "9f060bf8-82fc-4a69-93c5-052b676af47d",
+      "name": "Postgres_Cek_Status",
+      "credentials": {
+        "postgres": {
+          "id": "Y7UwCz0VoKo3O35G",
+          "name": "Postgres account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "ea66d1af-1b7f-48ff-9ce7-163a1723d010",
+              "leftValue": "={{ $('Webhook').first().json.body.data.key.fromMe }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "false",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        48,
+        352
+      ],
+      "id": "1c0b1dda-b559-4575-85e7-88a1461cc45b",
+      "name": "If1"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait": {
+      "main": [
+        [
+          {
+            "node": "Postgres_Cek_Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Postgres Chat Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Postgres_Cek_St",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execute a SQL query": {
+      "main": [
+        [
+          {
+            "node": "Wait",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "If1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Postgres_Cek_Status": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If1": {
+      "main": [
+        [
+          {
+            "node": "Execute a SQL query",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "a08509a5-5371-4bba-802f-63c8bcb46321",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "be3fef91a69dd5567d30c86d9ea445aada03b59839f47352a616c40b124426fa"
+  },
+  "id": "HtIxgfJlU3c4s5NR",
+  "tags": []
+}
